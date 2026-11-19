@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 TYPES={"string":str,"integer":int,"number":(int,float),"boolean":bool}
+CRITICALITY_WEIGHTS={"critical":5,"standard":2,"sandbox":1}
 
 @dataclass(frozen=True)
 class FieldRule:
@@ -178,4 +179,63 @@ def corroborate_sql_lineage(contract:Contract,queries:list[QueryUsage])->Lineage
     unknown=sum(not f.consumer_declared for f in findings)
     coverage=1.0 if references==0 else matches/references
     return LineageReport(tuple(findings),len(findings),references,matches,undeclared,unknown,coverage)
+
+@dataclass(frozen=True)
+class ConsumerEvidence:
+    name:str
+    criticality:str
+    evidence_age_hours:float
+    def __post_init__(self):
+        if not self.name.strip(): raise ValueError("consumer name cannot be empty")
+        if self.criticality not in CRITICALITY_WEIGHTS: raise ValueError("unsupported consumer criticality")
+        if self.evidence_age_hours<0: raise ValueError("evidence age cannot be negative")
+
+@dataclass(frozen=True)
+class AdoptionFinding:
+    consumer:str
+    criticality:str
+    weight:int
+    declared:bool
+    evidence_current:bool
+    adopted:bool
+    gap_reason:str|None
+
+@dataclass(frozen=True)
+class AdoptionReport:
+    findings:tuple[AdoptionFinding,...]
+    consumers_known:int
+    consumers_adopted:int
+    raw_adoption:float
+    adopted_weight:int
+    total_weight:int
+    weighted_adoption:float
+    maximum_evidence_age_hours:float
+    @property
+    def priority_gaps(self)->tuple[str,...]:
+        gaps=[finding for finding in self.findings if not finding.adopted]
+        return tuple(f.consumer for f in sorted(gaps,key=lambda f:(-f.weight,f.consumer)))
+
+def score_contract_adoption(
+    contract:Contract,
+    evidence:list[ConsumerEvidence],
+    maximum_evidence_age_hours:float=168,
+)->AdoptionReport:
+    """Score adoption using declared ownership and current evidence, weighted by impact tier."""
+    if not evidence: raise ValueError("at least one known consumer is required")
+    if maximum_evidence_age_hours<=0: raise ValueError("maximum evidence age must be positive")
+    if len({item.name for item in evidence})!=len(evidence): raise ValueError("duplicate consumer evidence")
+    declared={consumer.name for consumer in contract.consumers}
+    findings=[]
+    for item in sorted(evidence,key=lambda item:item.name):
+        is_declared=item.name in declared
+        is_current=item.evidence_age_hours<=maximum_evidence_age_hours
+        adopted=is_declared and is_current
+        reason=None if adopted else "undeclared" if not is_declared else "stale_evidence"
+        findings.append(AdoptionFinding(item.name,item.criticality,CRITICALITY_WEIGHTS[item.criticality],
+          is_declared,is_current,adopted,reason))
+    total_weight=sum(finding.weight for finding in findings)
+    adopted_weight=sum(finding.weight for finding in findings if finding.adopted)
+    adopted_count=sum(finding.adopted for finding in findings)
+    return AdoptionReport(tuple(findings),len(findings),adopted_count,adopted_count/len(findings),
+      adopted_weight,total_weight,adopted_weight/total_weight,maximum_evidence_age_hours)
 

@@ -1,7 +1,7 @@
 import argparse,json
 from dataclasses import asdict,replace
 from pathlib import Path
-from .contracts import QueryUsage,check_batch,corroborate_sql_lineage,preview_migration,FieldRule
+from .contracts import ConsumerEvidence,QueryUsage,check_batch,corroborate_sql_lineage,preview_migration,FieldRule,score_contract_adoption
 from .fixtures import contract_v1,good_rows
 def main():
     p=argparse.ArgumentParser(); p.add_argument("--output",type=Path,default=Path("report.json")); a=p.parse_args()
@@ -15,9 +15,32 @@ def main():
       QueryUsage("fulfillment","SELECT order_id, customer_id, status FROM orders"),
       QueryUsage("risk-model","SELECT customer_id, amount, status FROM orders"),
     ])
+    adoption=score_contract_adoption(old,[
+      ConsumerEvidence("revenue-dashboard","critical",12),
+      ConsumerEvidence("fulfillment","standard",12),
+      ConsumerEvidence("risk-model","standard",240),
+      ConsumerEvidence("executive-dashboard","critical",12),
+      ConsumerEvidence("sandbox-export","sandbox",12),
+    ])
+    critical_missing=score_contract_adoption(old,[
+      ConsumerEvidence("revenue-dashboard","critical",12),
+      ConsumerEvidence("fulfillment","standard",12),
+      ConsumerEvidence("risk-model","standard",12),
+      ConsumerEvidence("executive-dashboard","critical",12),
+    ])
+    sandbox_missing=score_contract_adoption(old,[
+      ConsumerEvidence("revenue-dashboard","critical",12),
+      ConsumerEvidence("fulfillment","standard",12),
+      ConsumerEvidence("risk-model","standard",12),
+      ConsumerEvidence("sandbox-export","sandbox",12),
+    ])
     report={"check":asdict(check),"notice":check.notice(old),"migration":asdict(preview),"migration_safe":preview.safe,
-      "sql_lineage":asdict(lineage),"sql_lineage_complete":lineage.complete}
+      "sql_lineage":asdict(lineage),"sql_lineage_complete":lineage.complete,
+      "contract_adoption":{**asdict(adoption),"priority_gaps":adoption.priority_gaps},
+      "adoption_experiment":{"critical_missing_score":critical_missing.weighted_adoption,
+        "sandbox_missing_score":sandbox_missing.weighted_adoption,
+        "critical_gap_has_greater_impact":critical_missing.weighted_adoption<sandbox_missing.weighted_adoption}}
     a.output.write_text(json.dumps(report,indent=2)+"\n")
-    print(json.dumps({"decision":check.decision,"breaches":len(check.breaches),"affected_consumers":sorted({c for i in preview.impacts for c in i.consumers}),"migration_lineage_coverage":preview.lineage_coverage,"sql_lineage_coverage":lineage.coverage,"undeclared_references":lineage.undeclared_references},indent=2))
+    print(json.dumps({"decision":check.decision,"breaches":len(check.breaches),"affected_consumers":sorted({c for i in preview.impacts for c in i.consumers}),"migration_lineage_coverage":preview.lineage_coverage,"sql_lineage_coverage":lineage.coverage,"undeclared_references":lineage.undeclared_references,"weighted_adoption":adoption.weighted_adoption,"priority_gaps":adoption.priority_gaps,"critical_gap_has_greater_impact":report["adoption_experiment"]["critical_gap_has_greater_impact"]},indent=2))
 if __name__=="__main__": main()
 

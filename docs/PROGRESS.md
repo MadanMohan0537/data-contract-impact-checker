@@ -8,3 +8,12 @@
 - **Boundaries:** scoped token analysis is not a full SQL parser; evidence recency, dynamic SQL, derived fields and transitive views remain unverified.
 - **Next SchemaPact priority:** contract adoption score, followed by quarantine and repair provenance.
 - **Rotation:** MetricPact is next in the existing-repository sequence.
+
+## 2026-11-19 — SchemaPact
+
+- **Increment:** shipped tier- and recency-weighted contract adoption scoring with raw denominators and ranked gap reasons.
+- **Core integrity:** retained batch blocking, migration previews and SQL corroboration; all prior regression tests remain green.
+- **Evidence:** 36 tests pass; the demo reports 2/5 raw adoption, 7/15 weighted adoption, and ranks an undeclared executive dashboard above stale standard and undeclared sandbox consumers. The controlled critical-gap score is 64.3%, versus 90.0% for the sandbox gap.
+- **Boundaries:** tiers, weights, evidence age and the known-consumer universe are caller-supplied; the score is prioritization evidence, not proof of complete lineage or business impact.
+- **Next SchemaPact priority:** fingerprint and timestamp lineage evidence, then implement quarantine and repair provenance.
+- **Rotation:** MetricPact is next in the existing-repository sequence.
