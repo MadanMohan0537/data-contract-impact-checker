@@ -2,6 +2,8 @@
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
+import hashlib
+import json
 import re
 from typing import Any
 
@@ -149,6 +151,20 @@ class LineageReport:
     def complete(self)->bool:
         return self.undeclared_references==0 and self.unknown_consumers==0
 
+@dataclass(frozen=True)
+class LineageEvidenceReport:
+    lineage:LineageReport
+    evidence_digest:str
+    collected_at:str
+    assessed_at:str
+    evidence_age_hours:float
+    maximum_evidence_age_hours:float
+    evidence_current:bool
+    verdict:str
+    @property
+    def complete(self)->bool:
+        return self.evidence_current and self.lineage.complete
+
 def _contract_fields_in_sql(sql:str,field_names:set[str])->set[str]:
     if not sql.strip(): raise ValueError("query SQL cannot be empty")
     cleaned=re.sub(r"/\*.*?\*/"," ",sql,flags=re.S)
@@ -159,6 +175,12 @@ def _contract_fields_in_sql(sql:str,field_names:set[str])->set[str]:
     if re.search(r"\bselect\s+(?:\w+\.)?\*",cleaned,flags=re.I):
         observed=set(field_names)
     return observed
+
+def _aware_time(value:str)->datetime:
+    try: result=datetime.fromisoformat(value.replace("Z","+00:00"))
+    except ValueError as error: raise ValueError("timestamp must be ISO-8601") from error
+    if result.tzinfo is None: raise ValueError("timestamp must include a timezone")
+    return result.astimezone(timezone.utc)
 
 def corroborate_sql_lineage(contract:Contract,queries:list[QueryUsage])->LineageReport:
     if not queries: raise ValueError("at least one query is required")
@@ -179,6 +201,28 @@ def corroborate_sql_lineage(contract:Contract,queries:list[QueryUsage])->Lineage
     unknown=sum(not f.consumer_declared for f in findings)
     coverage=1.0 if references==0 else matches/references
     return LineageReport(tuple(findings),len(findings),references,matches,undeclared,unknown,coverage)
+
+def audit_lineage_evidence(
+    contract:Contract,
+    queries:list[QueryUsage],
+    collected_at:str,
+    assessed_at:str,
+    maximum_evidence_age_hours:float=168,
+)->LineageEvidenceReport:
+    """Bind a lineage verdict to normalized evidence and an explicit collection time."""
+    if maximum_evidence_age_hours<=0: raise ValueError("maximum evidence age must be positive")
+    collected,assessed=_aware_time(collected_at),_aware_time(assessed_at)
+    age=(assessed-collected).total_seconds()/3600
+    if age<0: raise ValueError("evidence cannot be collected in the future")
+    lineage=corroborate_sql_lineage(contract,queries)
+    normalized=[{"consumer":finding.consumer,"observed_fields":finding.observed_fields}
+                for finding in lineage.findings]
+    payload={"dataset":contract.dataset,"contract_version":contract.version,"observations":normalized}
+    digest=hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":"),default=list).encode()).hexdigest()
+    current=age<=maximum_evidence_age_hours
+    verdict="STALE_EVIDENCE" if not current else "COMPLETE" if lineage.complete else "GAPS_FOUND"
+    return LineageEvidenceReport(lineage,digest,collected.isoformat(),assessed.isoformat(),age,
+      maximum_evidence_age_hours,current,verdict)
 
 @dataclass(frozen=True)
 class ConsumerEvidence:

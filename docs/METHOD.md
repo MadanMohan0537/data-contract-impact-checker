@@ -10,6 +10,15 @@ For SQL lineage corroboration, three synthetic queries provide nine observable c
 
 For contract adoption, each known consumer has a reviewed impact tier (`critical` = 5, `standard` = 2, `sandbox` = 1) and caller-supplied evidence age. Adoption requires both a declaration in the contract and evidence no older than 168 hours. The report retains adopted/known consumers and adopted/total weight, then ranks gaps by weight and name. The frozen fixture accepts the feature only if a missing critical consumer lowers the weighted score more than a missing sandbox at an otherwise identical declared baseline. The demo additionally includes a stale declared consumer so recency cannot be mistaken for declaration coverage.
 
+For lineage evidence, normalized consumer names and observed contract fields are
+bound to the dataset and contract version with SHA-256. Collection and assessment
+timestamps must be timezone-aware; age is reported exactly. Evidence no older
+than 168 hours may support `COMPLETE` when corroboration has no gaps. Older
+evidence receives `STALE_EVIDENCE` even if its structural lineage is complete.
+The frozen checks require equivalent formatting/comments to retain one digest,
+a material observed-field change to alter it, 24-hour evidence to remain current,
+and a 360-hour sample to be held stale.
+
 ## Limitations
 
 - No durable registry, authentication, signatures or approval workflow.
@@ -17,7 +26,8 @@ For contract adoption, each known consumer has a reviewed impact tier (`critical
 - Type checks model Python values, not warehouse-specific coercion.
 - Row indices may expose sensitive context in real notifications.
 - SQL corroboration recognizes contract field tokens and stars; it is not dialect-aware and does not resolve derived aliases, CTE semantics, stored procedures, dynamic SQL or transitive views.
-- Query samples have no collection timestamp or representativeness guarantee yet, so coverage is evidence about the supplied sample—not total production usage.
+- Query timestamps are caller-supplied and unauthenticated; recency does not establish representativeness.
+- The normalized fingerprint captures observed contract fields, not runtime frequency, predicates, joins, parameter values, or semantic equivalence.
 - Consumer criticality and evidence age are supplied by the caller and are not independently verified.
 - The 5/2/1 weights and 168-hour evidence window are explicit workflow choices, not calibrated estimates of financial or safety impact.
 - Weighted adoption can conceal raw counts if presented alone; SchemaPact therefore emits both denominators and per-consumer reasons.

@@ -26,4 +26,10 @@ jobs:
           assert adoption['total_weight']==15
           assert adoption['priority_gaps']==['executive-dashboard','risk-model','sandbox-export']
           assert report['adoption_experiment']['critical_gap_has_greater_impact']
+          evidence=report['lineage_evidence_experiment']
+          assert evidence['acceptance_passed']
+          assert evidence['stable_digest']
+          assert evidence['stale_verdict_held']
+          assert evidence['current']['verdict']=='COMPLETE'
+          assert evidence['stale']['verdict']=='STALE_EVIDENCE'
           PY

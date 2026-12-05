@@ -19,9 +19,10 @@ SchemaPact makes data quality a producer–consumer agreement rather than an iso
 - Exact lineage coverage, undeclared-reference and unknown-consumer evidence
 - **P1 contract adoption score** weighted by consumer criticality and evidence recency, with exact raw and weighted denominators
 - Ranked adoption gaps that distinguish undeclared consumers from stale evidence
+- **Lineage evidence fingerprints:** normalized snapshot digests, collection times, exact age, and stale-evidence holds
 - Staged migration proposals for each breaking change
 - TOML contract example, reproducible bad batch, JSON report
-- 36 focused tests and Python 3.11–3.13 CI
+- 43 focused tests and Python 3.11–3.13 CI
 
 No credentials, paid services or external dependencies are required.
 
@@ -49,6 +50,14 @@ Three deterministic query samples contain nine references to contract fields. Ei
 
 Five known consumers are evaluated against the contract registry and a seven-day evidence window. Two have current declarations; the risk model's evidence is stale, while the executive dashboard and sandbox export are undeclared. Raw adoption is 2/5 (40.0%); tier weighting produces 7/15 (46.7%) and ranks the undeclared executive dashboard first. A controlled comparison gives the same declared baseline either one missing critical consumer or one missing sandbox: the critical gap lowers weighted adoption to 64.3%, versus 90.0% for the sandbox gap.
 
+## Lineage-evidence experiment
+
+A complete risk-model query sample collected 24 hours before assessment receives
+a stable SHA-256 evidence digest and a `COMPLETE` verdict. Equivalent field order,
+formatting, and comments produce the same digest. The identical lineage sample
+collected 360 hours earlier remains structurally complete but receives
+`STALE_EVIDENCE`, preventing it from supporting a current complete-lineage claim.
+
 ## Architecture
 
 ```text
@@ -61,7 +70,7 @@ contract + batch -> checker -> PASS / WARN / BLOCK -> notice
 
 ## Evidence boundaries
 
-This is a portfolio-scale policy engine, not a production catalog. Contracts are Python objects with a TOML example rather than a full parser/registry; timestamps and consumer tiers are caller-supplied; notices are deterministic templates; and the breaker returns a decision but does not control an orchestrator. SQL corroboration is intentionally scoped token analysis—not a full SQL parser—so dynamic SQL, derived aliases and transitive dependencies can remain invisible. The adoption score is a prioritization aid, not proof of business coverage, and always retains its raw counts and weights. See [method and limitations](docs/METHOD.md), [feature backlog](docs/BACKLOG.md), and [progress record](docs/PROGRESS.md).
+This is a portfolio-scale policy engine, not a production catalog. Contracts are Python objects with a TOML example rather than a full parser/registry; timestamps and consumer tiers are caller-supplied; notices are deterministic templates; and the breaker returns a decision but does not control an orchestrator. SQL corroboration is intentionally scoped token analysis—not a full SQL parser—so dynamic SQL, derived aliases and transitive dependencies can remain invisible. The fingerprint records normalized observed fields, not runtime frequency or query semantics. The adoption score is a prioritization aid, not proof of business coverage, and always retains its raw counts and weights. See [method and limitations](docs/METHOD.md), [feature backlog](docs/BACKLOG.md), and [progress record](docs/PROGRESS.md).
 
 ## License
 
